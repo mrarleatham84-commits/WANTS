@@ -1,14 +1,32 @@
 <!DOCTYPE html>
 <html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WANTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f6;color:#123}
-header{background:#1f6f5c;padding:12px;text-align:center}
-header a{color:#fff;margin:0 10px;text-decoration:none}
-main{max-width:700px;margin:auto;padding:16px}
-.card{background:#fff;border-radius:8px;padding:12px;margin:10px 0}
-input,select,textarea{width:100%;box-sizing:border-box;padding:10px;margin:5px 0;font:inherit}
-button{background:#1f6f5c;color:#fff;border:0;border-radius:6px;padding:10px 16px;margin:4px 4px 4px 0}
-#msg{color:#b00}
+:root{--slate:#F1F5F9;--teal:#0F5E63;--coral:#FF7A59;--ink:#1E293B}
+*{box-sizing:border-box}
+body{font-family:'Source Sans 3',system-ui,sans-serif;font-size:18px;line-height:1.5;margin:0;background:var(--slate);color:var(--ink)}
+h1,h2,h3{font-family:Poppins,system-ui,sans-serif;color:var(--teal);line-height:1.2}
+header{background:var(--teal);padding:14px 10px;text-align:center}
+header a{color:#fff;margin:0 12px;text-decoration:none;font-weight:600}
+header a:first-child{font-family:Poppins,sans-serif;font-size:1.3em}
+header a:hover{text-decoration:underline}
+main{max-width:720px;margin:auto;padding:18px}
+.card{background:#fff;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(15,94,99,.15)}
+.card a{color:var(--teal);font-size:1.15em}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;font:inherit;border:2px solid #CBD5E1;border-radius:8px;background:#fff}
+textarea{min-height:100px}
+button,a.btn{display:inline-block;background:var(--coral);color:#1E293B;font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 22px;margin:6px 8px 6px 0;cursor:pointer;text-decoration:none}
+button.sec{background:#fff;color:var(--teal);border:2px solid var(--teal)}
+button:hover,a.btn:hover{filter:brightness(.95)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.hero{background:#fff;border-radius:16px;padding:28px 20px;text-align:center;margin-top:8px}
+.hero h1{font-size:1.9em;margin:0 0 10px}
+.steps{display:grid;gap:12px;margin-top:16px}
+.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700;font-size:.85em;background:#E2E8F0;color:var(--ink)}
+.pill.accepted{background:#CCFBF1;color:#0F5E63}
+.pill.declined,.pill.withdrawn{background:#FEE2E2;color:#7F1D1D}
+#msg{color:#B00020;font-weight:600}
 </style></head><body>
 <header><a href="#home">WANTS</a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
 <main><p id="msg"></p><div id="app">Loading...</div></main>
@@ -19,18 +37,19 @@ const CATS=['Vehicles','Property','Home','Electronics','Tools','Fashion','Servic
 const app=document.getElementById('app'), msg=document.getElementById('msg');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const opts=a=>a.map(c=>'<option>'+c+'</option>').join('');
-const field=(n,p,t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" ${t=='number'?'min="0" step="any"':''} required>`;
+const field=(n,p,t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" ${t=='number'?'min="0" step="any"':''} required>`;
 let user=null;
 const check=r=>{if(r.error)throw r.error;return r.data};
 const run=f=>async e=>{if(e)e.preventDefault();msg.textContent='';try{await f(e)}catch(x){msg.textContent=x.message}};
 const data=f=>Object.fromEntries(new FormData(f));
 
 const pages={
- home(){app.innerHTML='<h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p>'},
+ home(){app.innerHTML=`<div class="hero"><h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p><a class="btn" href="#post">Post a Want</a></div>
+ <h2>How it works</h2><div class="steps"><div class="card"><b>1. Post a Want.</b> Say what you are looking for, your budget and your town.</div><div class="card"><b>2. Receive offers.</b> Sellers send you their price and details.</div><div class="card"><b>3. You choose.</b> Accept the best offer, or decline them all. It is up to you.</div></div>`},
  account(){
-  if(user){app.innerHTML=`<p>Signed in as ${esc(user.email)}</p><button id="out">Sign out</button>`;
+  if(user){app.innerHTML=`<h2>Your account</h2><p>Signed in as ${esc(user.email)}</p><button class="sec" id="out">Sign out</button>`;
    document.getElementById('out').onclick=run(async()=>{check(await db.auth.signOut());user=null;show()});return}
-  app.innerHTML=`<h2>Sign in or register</h2><form>${field('email','Email','email')}${field('password','Password (8 or more characters)','password')}<button value="in">Sign in</button><button value="up">Register</button></form>`;
+  app.innerHTML=`<h2>Sign in or register</h2><form>${field('email','Email','email')}${field('password','Password (8 or more characters)','password')}<button value="in">Sign in</button><button class="sec" value="up">Register</button></form>`;
   app.querySelector('form').onsubmit=run(async e=>{const d=data(e.target);
    const r=check(e.submitter.value=='up'?await db.auth.signUp(d):await db.auth.signInWithPassword(d));
    if(!r.session){msg.textContent='Check your email to confirm, then sign in.';return}
@@ -38,7 +57,7 @@ const pages={
  },
  async browse(){
   const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
-  app.innerHTML=`<input id="q" placeholder="Search"><select id="c"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
+  app.innerHTML=`<h2>Browse Wants</h2><input id="q" placeholder="Search" aria-label="Search"><select id="c" aria-label="Category"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
   const q=document.getElementById('q'),c=document.getElementById('c');
   const draw=()=>{document.getElementById('list').innerHTML=wants.filter(w=>(!c.value||w.category==c.value)&&(w.title+' '+w.description+' '+w.location).toLowerCase().includes(q.value.toLowerCase()))
    .map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div>`).join('')||'<p>No Wants yet.</p>'};
@@ -46,17 +65,17 @@ const pages={
  },
  post(){
   if(!user){location.hash='account';return}
-  app.innerHTML=`<h2>Post a Want</h2><form>${field('title','What do you want?')}<select name="category">${opts(CATS)}</select><textarea name="description" placeholder="Details" required></textarea>${field('budget_min','Lowest budget NZ$','number')}${field('budget_max','Highest budget NZ$','number')}${field('location','Town or city')}<button>Post</button></form>`;
+  app.innerHTML=`<h2>Post a Want</h2><form>${field('title','What do you want?')}<select name="category" aria-label="Category">${opts(CATS)}</select><textarea name="description" placeholder="Details" aria-label="Details" required></textarea>${field('budget_min','Lowest budget NZ$','number')}${field('budget_max','Highest budget NZ$','number')}${field('location','Town or city')}<button>Post</button></form>`;
   app.querySelector('form').onsubmit=run(async e=>{check(await db.from('wants').insert(data(e.target)));location.hash='browse'});
  },
  async want(id){
   const w=check(await db.from('wants').select('*').eq('id',id).single());
   const offers=user?check(await db.from('offers').select('*').eq('want_id',id).order('created_at')):[];
   const mine=user&&user.id==w.buyer_id;
-  const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button data-id="${o.id}" data-s="declined">Decline</button>`:`<button data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
+  const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button class="sec" data-id="${o.id}" data-s="declined">Decline</button>`:`<button class="sec" data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
   app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`
-   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> (${esc(o.status)})<br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}</div>`).join('')
-   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" required></textarea><select name="condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a href="#account">Sign in</a> to make an offer.</p>');
+   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}</div>`).join('')
+   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a href="#account">Sign in</a> to make an offer.</p>');
   app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
   const f=app.querySelector('form');
   if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
