@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WANTS</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f6;color:#123}
+header{background:#1f6f5c;padding:12px;text-align:center}
+header a{color:#fff;margin:0 10px;text-decoration:none}
+main{max-width:700px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:8px;padding:12px;margin:10px 0}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;margin:5px 0;font:inherit}
+button{background:#1f6f5c;color:#fff;border:0;border-radius:6px;padding:10px 16px;margin:4px 4px 4px 0}
+#msg{color:#b00}
+</style></head><body>
+<header><a href="#home">WANTS</a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
+<main><p id="msg"></p><div id="app">Loading...</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://trpemfdspzturjcmocvw.supabase.co','sb_publishable_JnxaQKtieT0w_4d2lRmWug_rdJ5zA8g');
+const CATS=['Vehicles','Property','Home','Electronics','Tools','Fashion','Services','Other'];
+const app=document.getElementById('app'), msg=document.getElementById('msg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const opts=a=>a.map(c=>'<option>'+c+'</option>').join('');
+const field=(n,p,t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" ${t=='number'?'min="0" step="any"':''} required>`;
+let user=null;
+const check=r=>{if(r.error)throw r.error;return r.data};
+const run=f=>async e=>{if(e)e.preventDefault();msg.textContent='';try{await f(e)}catch(x){msg.textContent=x.message}};
+const data=f=>Object.fromEntries(new FormData(f));
+
+const pages={
+ home(){app.innerHTML='<h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p>'},
+ account(){
+  if(user){app.innerHTML=`<p>Signed in as ${esc(user.email)}</p><button id="out">Sign out</button>`;
+   document.getElementById('out').onclick=run(async()=>{check(await db.auth.signOut());user=null;show()});return}
+  app.innerHTML=`<h2>Sign in or register</h2><form>${field('email','Email','email')}${field('password','Password (8 or more characters)','password')}<button value="in">Sign in</button><button value="up">Register</button></form>`;
+  app.querySelector('form').onsubmit=run(async e=>{const d=data(e.target);
+   const r=check(e.submitter.value=='up'?await db.auth.signUp(d):await db.auth.signInWithPassword(d));
+   if(!r.session){msg.textContent='Check your email to confirm, then sign in.';return}
+   user=r.session.user;location.hash='browse'});
+ },
+ async browse(){
+  const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
+  app.innerHTML=`<input id="q" placeholder="Search"><select id="c"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
+  const q=document.getElementById('q'),c=document.getElementById('c');
+  const draw=()=>{document.getElementById('list').innerHTML=wants.filter(w=>(!c.value||w.category==c.value)&&(w.title+' '+w.description+' '+w.location).toLowerCase().includes(q.value.toLowerCase()))
+   .map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div>`).join('')||'<p>No Wants yet.</p>'};
+  q.oninput=c.onchange=draw;draw();
+ },
+ post(){
+  if(!user){location.hash='account';return}
+  app.innerHTML=`<h2>Post a Want</h2><form>${field('title','What do you want?')}<select name="category">${opts(CATS)}</select><textarea name="description" placeholder="Details" required></textarea>${field('budget_min','Lowest budget NZ$','number')}${field('budget_max','Highest budget NZ$','number')}${field('location','Town or city')}<button>Post</button></form>`;
+  app.querySelector('form').onsubmit=run(async e=>{check(await db.from('wants').insert(data(e.target)));location.hash='browse'});
+ },
+ async want(id){
+  const w=check(await db.from('wants').select('*').eq('id',id).single());
+  const offers=user?check(await db.from('offers').select('*').eq('want_id',id).order('created_at')):[];
+  const mine=user&&user.id==w.buyer_id;
+  const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button data-id="${o.id}" data-s="declined">Decline</button>`:`<button data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
+  app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`
+   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> (${esc(o.status)})<br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}</div>`).join('')
+   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" required></textarea><select name="condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a href="#account">Sign in</a> to make an offer.</p>');
+  app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
+  const f=app.querySelector('form');
+  if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
+ }
+};
+const show=run(async()=>{const [p,id]=(location.hash.slice(1)||'home').split('-');await (pages[p]||pages.home)(id)});
+onhashchange=()=>show();
+run(async()=>{user=(await db.auth.getSession()).data.session?.user||null;await show()})();
+</script></body></html>
