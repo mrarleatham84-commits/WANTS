@@ -1,34 +1,32 @@
 <!DOCTYPE html>
 <html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WANTS</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--slate:#F1F5F9;--teal:#0F5E63;--coral:#FF7A59;--ink:#1E293B}
+:root{--pink:#FF007A;--lime:#D6FF00}
 *{box-sizing:border-box}
-body{font-family:'Source Sans 3',system-ui,sans-serif;font-size:18px;line-height:1.5;margin:0;background:var(--slate);color:var(--ink)}
-h1,h2,h3{font-family:Poppins,system-ui,sans-serif;color:var(--teal);line-height:1.2}
-header{background:var(--teal);padding:14px 10px;text-align:center}
-header a{color:#fff;margin:0 12px;text-decoration:none;font-weight:600}
-header a:first-child{font-family:Poppins,sans-serif;font-size:1.3em}
-header a:hover{text-decoration:underline}
+body{font-family:'Source Sans 3',system-ui,sans-serif;font-size:18px;line-height:1.5;margin:0;background:#111;color:#fff}
+h1,h2,h3{font-family:Poppins,system-ui,sans-serif;line-height:1.2;color:var(--lime)}
+header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 24px;padding:8px;background:#000;border-bottom:4px solid var(--pink)}
+header a{color:#fff;text-decoration:none;font-weight:600}
+header a:hover{color:var(--lime)}
+header .brand{width:100px;height:64px;background:url(logo.jpg) center/contain no-repeat}
 main{max-width:720px;margin:auto;padding:18px}
-.card{background:#fff;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 3px rgba(15,94,99,.15)}
-.card a{color:var(--teal);font-size:1.15em}
-input,select,textarea{width:100%;padding:12px;margin:6px 0;font:inherit;border:2px solid #CBD5E1;border-radius:8px;background:#fff}
+.hero{background:#000;border-radius:16px;border-bottom:5px solid var(--lime);text-align:center;padding:22px 20px 34px}
+.logo{display:block;width:100%;max-width:320px;aspect-ratio:14/9;margin:auto;background:url(logo.jpg) center/contain no-repeat}
+.hero h1{color:#fff;font-size:2em;margin:8px 0}
+.card{background:#fff;color:#111;border-left:8px solid var(--pink);border-radius:12px;padding:16px;margin:12px 0}
+.card a{color:#111;font-size:1.15em}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;font:inherit;border:2px solid #888;border-radius:8px;background:#fff;color:#111}
 textarea{min-height:100px}
-button,a.btn{display:inline-block;background:var(--coral);color:#1E293B;font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 22px;margin:6px 8px 6px 0;cursor:pointer;text-decoration:none}
-button.sec{background:#fff;color:var(--teal);border:2px solid var(--teal)}
-button:hover,a.btn:hover{filter:brightness(.95)}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
-.hero{background:#fff;border-radius:16px;padding:28px 20px;text-align:center;margin-top:8px}
-.hero h1{font-size:1.9em;margin:0 0 10px}
-.steps{display:grid;gap:12px;margin-top:16px}
-.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700;font-size:.85em;background:#E2E8F0;color:var(--ink)}
-.pill.accepted{background:#CCFBF1;color:#0F5E63}
-.pill.declined,.pill.withdrawn{background:#FEE2E2;color:#7F1D1D}
-#msg{color:#B00020;font-weight:600}
+button,.btn{display:inline-block;background:var(--pink);color:#000;font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 24px;margin:6px 8px 6px 0;cursor:pointer;text-decoration:none}
+button.sec{background:#fff;border:2px solid #111}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700;font-size:.85em;background:#e5e5e5}
+.pill.accepted{background:var(--lime)}
+.pill.declined,.pill.withdrawn{background:#ffd5d5}
+#msg{color:#ff8080;font-weight:700}
 </style></head><body>
-<header><a href="#home">WANTS</a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
+<header><a class="brand" href="#home" aria-label="WANTS home"></a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
 <main><p id="msg"></p><div id="app">Loading...</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -42,10 +40,9 @@ let user=null;
 const check=r=>{if(r.error)throw r.error;return r.data};
 const run=f=>async e=>{if(e)e.preventDefault();msg.textContent='';try{await f(e)}catch(x){msg.textContent=x.message}};
 const data=f=>Object.fromEntries(new FormData(f));
-
 const pages={
- home(){app.innerHTML=`<div class="hero"><h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p><a class="btn" href="#post">Post a Want</a></div>
- <h2>How it works</h2><div class="steps"><div class="card"><b>1. Post a Want.</b> Say what you are looking for, your budget and your town.</div><div class="card"><b>2. Receive offers.</b> Sellers send you their price and details.</div><div class="card"><b>3. You choose.</b> Accept the best offer, or decline them all. It is up to you.</div></div>`},
+ home(){app.innerHTML=`<div class="hero"><span class="logo" role="img" aria-label="WANTS logo"></span><h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p><a class="btn" href="#post">Post a Want</a></div>
+ <h2>How it works</h2><div class="card"><b>1. Post a Want.</b> Say what you are looking for, your budget and your town.</div><div class="card"><b>2. Receive offers.</b> Sellers send you their price and details.</div><div class="card"><b>3. You choose.</b> Accept the best offer, or decline them all.</div>`},
  account(){
   if(user){app.innerHTML=`<h2>Your account</h2><p>Signed in as ${esc(user.email)}</p><button class="sec" id="out">Sign out</button>`;
    document.getElementById('out').onclick=run(async()=>{check(await db.auth.signOut());user=null;show()});return}
@@ -75,7 +72,7 @@ const pages={
   const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button class="sec" data-id="${o.id}" data-s="declined">Decline</button>`:`<button class="sec" data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
   app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`
    +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}</div>`).join('')
-   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a href="#account">Sign in</a> to make an offer.</p>');
+   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a class="btn" href="#account">Sign in to make an offer</a></p>');
   app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
   const f=app.querySelector('form');
   if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
