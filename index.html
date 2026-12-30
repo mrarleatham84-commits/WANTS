@@ -2,14 +2,19 @@
 <html>
 <head>
   <title>WANTS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <h1>WANTS</h1>
-  <div id="app"></div>
+  <div id="app">Loading...</div>
 
   <script>
-    const db = supabase.createClient('YOUR_SUPABASE_URL', 'YOUR_SUPABASE_ANON_KEY');
+    const db = supabase.createClient(
+      'https://trpemfdspzturjcmocvw.supabase.co',
+      'sb_publishable_JnxaQKtieT0w_4d2lRmWug_rdJ5zA8g
+    );
+
     let user = null;
 
     async function signedPhoto(path) {
@@ -21,36 +26,41 @@
     async function load() {
       const { data: { user: u } } = await db.auth.getUser();
       user = u;
-      // ... your existing want loading code goes here ...
-      // When you render a want/offer, use the form and message code below
+      if (!user) {
+        document.getElementById('app').innerHTML = '<p>Please log in.</p>';
+        return;
+      }
+      const { data: offers } = await db.from('offers').select('*');
+      let html = '';
+      for (const o of offers || []) {
+        const { data: messages } = await db.from('messages').select('*').eq('offer_id', o.id);
+        let msgs = '';
+        for (const m of messages || []) {
+          const img = m.photo ? `<img src="${await signedPhoto(m.photo)}" style="max-width:200px">` : '';
+          msgs += `<div>${m.text || ''}${img}</div>`;
+        }
+        html += `<div><strong>${o.id}</strong>${msgs}
+          <form class="chat" data-offer="${o.id}">
+            <input name="text" placeholder="Message" required>
+            <input name="photo" type="file" accept="image/*">
+            <button>Send</button>
+          </form></div>`;
+      }
+      document.getElementById('app').innerHTML = html;
     }
 
-    // Example message form (put this inside each offer)
-    function chatForm(offerId) {
-      return `
-        <form class="chat" data-offer="${offerId}">
-          <input name="text" placeholder="Message..." required>
-          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp">
-          <button>Send</button>
-        </form>
-      `;
-    }
-
-    document.addEventListener('submit', async (e) => {
+    document.addEventListener('submit', async e => {
       if (!e.target.classList.contains('chat')) return;
       e.preventDefault();
       const form = e.target;
-      const text = form.text.value;
       const file = form.photo.files[0];
       let photo = null;
-
       if (file) {
         const path = `${form.dataset.offer}/${user.id}/${Date.now()}.${file.name.split('.').pop()}`;
         await db.storage.from('chat').upload(path, file);
         photo = path;
       }
-
-      await db.from('messages').insert({ offer_id: form.dataset.offer, text, photo });
+      await db.from('messages').insert({ offer_id: form.dataset.offer, text: form.text.value, photo });
       form.reset();
       load();
     });
