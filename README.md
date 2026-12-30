@@ -33,6 +33,7 @@ A Want stays listed for 30 days. It is then deleted with its offers, unless Auto
 - account.js: account features
 - photos.js: photo features
 - expiry.js: 30-day expiry and Auto-reset
+- admin-delete.js: admin account deletion
 - logo.jpg: logo
 
 ## Backend
