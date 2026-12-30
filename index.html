@@ -153,13 +153,13 @@ const pages={
   if(!user){location.hash='account';return}
   const allowed=await db.rpc('is_admin');
   if(allowed.error||allowed.data!==true){app.innerHTML='<h2>Admin</h2><p>This side is for the creator.</p>';return}
-  app.innerHTML=`<h2>Admin</h2><div class="side"><button data-tab="people">People</button><button data-tab="wants">Wants</button><button data-tab="offers">Offers</button></div><input id="find" placeholder="Search" aria-label="Search"><div id="list"></div><aside class="drawer" id="drawer" hidden></aside>`;
+  app.innerHTML=`<h2>Admin</h2><div class="side"><button data-tab="people">People</button><button data-tab="wants">Wants</button><button data-tab="offers">Offers</button><button data-tab="reports">Reports</button></div><input id="find" placeholder="Search" aria-label="Search"><div id="list"></div><aside class="drawer" id="drawer" hidden></aside>`;
   const creator=(user.email||'').toLowerCase()===CREATOR;
   let tab='people', cache={};
-  const line=(t,a)=>t==='people'?esc(a.display_name||(((a.first_name||'')+' '+(a.last_name||'')).trim())||a.email||'Member'):t==='wants'?esc(a.title||'Want'):esc('NZ$'+(a.price??'')+' · '+(a.status||'offer'));
+  const line=(t,a)=>t==='reports'?esc(a.kind+': '+a.reason):t==='people'?esc(a.display_name||(((a.first_name||'')+' '+(a.last_name||'')).trim())||a.email||'Member'):t==='wants'?esc(a.title||'Want'):esc('NZ$'+(a.price??'')+' · '+(a.status||'offer'));
   const load=async t=>{
    if(cache[t]) return cache[t];
-   const fn=t==='people'?'admin_people':t==='wants'?'admin_wants':'admin_offers';
+   const fn=t==='reports'?'admin_reports':t==='people'?'admin_people':t==='wants'?'admin_wants':'admin_offers';
    cache[t]=asList(check(await db.rpc(fn)));
    if(t==='people') cache.ids=new Set(asList(check(await db.rpc('admin_ids'))));
    return cache[t];
@@ -168,7 +168,7 @@ const pages={
    const drawer=document.getElementById('drawer');
    const mine=tab==='people'&&(a.email||'').toLowerCase()===CREATOR;
    const isAd=tab==='people'&&cache.ids&&cache.ids.has(a.id);
-   const act=tab==='people'?(creator&&!mine?(isAd?`<button class="sec" id="act">Remove admin</button>`:`<button id="act">Make admin</button>`):''):`<button class="sec" id="act">Delete</button>`;
+   const act=tab==='people'?(creator&&!mine?(isAd?`<button class="sec" id="act">Remove admin</button>`:`<button id="act">Make admin</button>`):''):`<button class="sec" id="act">${tab==='reports'?'Mark done':'Delete'}</button>`;
    drawer.hidden=false;
    drawer.innerHTML=`<button class="sec" id="shut">Close</button><div class="card">${fields(a)}</div>${act}`;
    document.getElementById('shut').onclick=()=>{drawer.hidden=true};
@@ -176,7 +176,7 @@ const pages={
    if(!b) return;
    b.onclick=run(async()=>{
     if(tab==='people') check(await db.rpc(isAd?'admin_revoke':'admin_grant',{target:a.id}));
-    else check(await db.rpc(tab==='wants'?'admin_delete_want':'admin_delete_offer',{target:a.id}));
+    else check(await db.rpc(tab==='reports'?'admin_close_report':tab==='wants'?'admin_delete_want':'admin_delete_offer',{target:a.id}));
     delete cache[tab]; drawer.hidden=true; await draw();
    });
   };
@@ -207,6 +207,7 @@ const pages={
    +(b.accepted?theirs.filter(w=>w.buyer_id===b.id).map(w=>`<a href="#want-${w.id}">${esc(w.title)}</a><br>`).join('')||'No Wants yet.<br>'
     :b.incoming?`Wants to be your buddy<br><button data-yes="${b.id}">Accept buddy</button>`:'Waiting for them to accept<br>')
    +`<button class="sec" data-no="${b.id}">Remove</button></div>`;
+  const blocked=check(await db.rpc('my_blocks'))||[];
   const count=w=>{
    const l=offers.filter(o=>o.want_id===w.id), n=l.filter(o=>o.status==='pending').length;
    return l.length+(l.length===1?' offer':' offers')+(n?` <span class="pill accepted">${n} waiting for you</span>`:'')+(l.some(o=>o.status==='accepted')?' <span class="pill accepted">accepted</span>':'');
@@ -215,7 +216,9 @@ const pages={
    +(mine.map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}<br>${count(w)}</div>`).join('')||'<p>You have not posted a Want yet.</p><a class="btn" href="#post">Post a Want</a>')
    +`<h2>Offers I sent</h2>`
    +(sent.map(o=>`<div class="card"><a href="#want-${o.want_id}"><b>${esc(titles[o.want_id]||'Want')}</b></a><br>NZ$${o.price} <span class="pill ${esc(o.status)}">${esc(o.status)}</span></div>`).join('')||'<p>No offers sent yet.</p>')
-   +`<h2>My Buddies</h2>`+(bud.map(budCard).join('')||'<p>No buddies yet. Add one from an offer.</p>');
+   +`<h2>My Buddies</h2>`+(bud.map(budCard).join('')||'<p>No buddies yet. Add one from an offer.</p>')
+   +(blocked.length?`<h2>Blocked members</h2>`+blocked.map(b=>`<div class="card"><b>${esc(b.name)}</b><br><button data-unblock="${b.id}">Unblock</button></div>`).join(''):'');
+  app.querySelectorAll('button[data-unblock]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('unblock',{p_other:b.dataset.unblock}));await show()}));
   app.querySelectorAll('button[data-yes]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('buddy_accept',{p_other:b.dataset.yes}));await show()}));
   app.querySelectorAll('button[data-no]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Remove this buddy?'))return;check(await db.rpc('buddy_remove',{p_other:b.dataset.no}));await show()}));
  },
@@ -244,14 +247,16 @@ const pages={
    return l.filter(m=>!arch.has(m.id)).map(line).join('')+(old.length?`<details><summary>Archived (${old.length})</summary>${old.map(line).join('')}</details>`:'')
    +(o.status==='pending'||o.status==='accepted'?`<form class="chat" data-offer="${o.id}"><input name="body" placeholder="Write a message" aria-label="Write a message" maxlength="1000" required><button>Send message</button></form>`:'');
   };
-  app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`
-   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}${user?`<button class="sec" data-buddy="${o.id}">Add buddy</button>`:''}<hr><b>Messages</b>${chat(o)}</div>`).join('')
+  app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div>${user&&!mine?`<button class="sec" data-report="${w.id}" data-kind="want">Report this Want</button>`:''}<h3>${mine?'Offers':'Your offers'}</h3>`
+   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}${user?`<button class="sec" data-buddy="${o.id}">Add buddy</button><button class="sec" data-report="${o.id}" data-kind="offer">Report</button><button class="sec" data-block="${o.id}">Block</button>`:''}<hr><b>Messages</b>${chat(o)}</div>`).join('')
    +(mine?'':user?`<h3>Make an offer</h3><form id="offer">${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a class="btn" href="#account">Sign in to make an offer</a></p>');
   app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
   app.querySelectorAll('form.chat').forEach(c=>c.onsubmit=run(async e=>{const body=data(c).body.trim();if(!body)return;check(await db.from('messages').insert({offer_id:c.dataset.offer,body}));await show()}));
   app.querySelectorAll('button[data-msg]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Delete this message?'))return;check(await db.from('messages').delete().eq('id',b.dataset.msg));await show()}));
   app.querySelectorAll('button[data-buddy]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('buddy_add',{p_offer:b.dataset.buddy}));b.textContent='Buddy request saved';b.disabled=true}));
   app.querySelectorAll('button[data-arch]').forEach(b=>b.onclick=run(async()=>{const id=Number(b.dataset.arch);check(arch.has(id)?await db.from('message_archive').delete().eq('message_id',id):await db.from('message_archive').insert({message_id:id}));await show()}));
+  app.querySelectorAll('button[data-report]').forEach(b=>b.onclick=run(async()=>{const reason=(prompt('Why are you reporting this?')||'').trim().slice(0,500);if(!reason)return;check(await db.from('reports').insert({kind:b.dataset.kind,target:b.dataset.report,reason}));b.textContent='Report sent';b.disabled=true}));
+  app.querySelectorAll('button[data-block]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Block this member? Neither of you will be able to message or send offers to the other.'))return;check(await db.rpc('block_offer',{p_offer:b.dataset.block}));b.textContent='Blocked';b.disabled=true}));
   const f=document.getElementById('offer');
   if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
  }
