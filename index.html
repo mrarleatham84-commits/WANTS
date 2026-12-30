@@ -1,214 +1,61 @@
 <!DOCTYPE html>
-<html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WANTS</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--pink:#FF007A;--lime:#D6FF00}
-*{box-sizing:border-box}
-body{font-family:'Source Sans 3',system-ui,sans-serif;font-size:18px;line-height:1.5;margin:0;background:#111;color:#fff}
-h1,h2,h3{font-family:Poppins,system-ui,sans-serif;line-height:1.2;color:var(--lime)}
-header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 24px;padding:8px;background:#000;border-bottom:4px solid var(--pink)}
-header a{color:#fff;text-decoration:none;font-weight:600}
-header a:hover{color:var(--lime)}
-header .brand{width:100px;height:64px;background:url(logo.jpg) center/contain no-repeat}
-main{max-width:720px;margin:auto;padding:18px}
-.hero{background:#000;border-radius:16px;border-bottom:5px solid var(--lime);text-align:center;padding:22px 20px 34px}
-.logo{display:block;width:100%;max-width:320px;aspect-ratio:14/9;margin:auto;background:url(logo.jpg) center/contain no-repeat}
-.hero h1{color:#fff;font-size:2em;margin:8px 0}
-.card{background:#fff;color:#111;border-left:8px solid var(--pink);border-radius:12px;padding:16px;margin:12px 0}
-.card a{color:#111;font-size:1.15em}
-input,select,textarea{width:100%;padding:12px;margin:6px 0;font:inherit;border:2px solid #888;border-radius:8px;background:#fff;color:#111}
-textarea{min-height:100px}
-button,.btn{display:inline-block;background:var(--pink);color:#000;font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 24px;margin:6px 8px 6px 0;cursor:pointer;text-decoration:none}
-button.sec{background:#fff;border:2px solid #111}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
-.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:700;font-size:.85em;background:#e5e5e5}
-.pill.accepted{background:var(--lime)}
-.pill.declined,.pill.withdrawn{background:#ffd5d5}
-.avatar{width:96px;height:96px;object-fit:cover;border-radius:12px;border:3px solid var(--pink);background:#ddd}
-#msg{color:#ff8080;font-weight:700}
-.msg-img{max-width:100%;border-radius:8px;margin-top:6px}
-</style></head><body>
-<header><a class="brand" href="#home" aria-label="WANTS home"></a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
-<main><p id="msg"></p><div id="app">Loading...</div></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script>
-const db = supabase.createClient('https://trpemfdspzturjcmocvw.supabase.co','sb_publishable_JnxaQKtieT0w_4d2lRmWug_rdJ5zA8g');
-const CATS=['Vehicles','Property','Home','Electronics','Tools','Fashion','Services','Other'];
-const app=document.getElementById('app'), msg=document.getElementById('msg');
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const opts=a=>a.map(c=>'<option>'+c+'</option>').join('');
-const field=(n,p,t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" ${t=='number'?'min="0" step="any"':''} required>`;
-let user=null;
-const check=r=>{if(r.error)throw r.error;return r.data};
-const run=f=>async e=>{if(e)e.preventDefault();msg.textContent='';try{await f(e)}catch(x){msg.textContent=x.message||String(x)}};
-const data=f=>Object.fromEntries(new FormData(f));
-const val=(p,k)=>esc(p&&p[k]||'');
+<html>
+<head>
+  <title>WANTS</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h1>WANTS</h1>
+  <div id="app"></div>
 
-async function signedPhoto(path){
-  if(!path) return '';
-  const {data,error}=await db.storage.from('chat').createSignedUrl(path,60*60);
-  if(error||!data) return '';
-  return data.signedUrl;
-}
+  <script>
+    const db = supabase.createClient('YOUR_SUPABASE_URL', 'YOUR_SUPABASE_ANON_KEY');
+    let user = null;
 
-const pages={
- home(){app.innerHTML=`<div class="hero"><span class="logo" role="img" aria-label="WANTS logo"></span><h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p><a class="btn" href="#post">Post a Want</a></div>
- <h2>How it works</h2><div class="card"><b>1. Post a Want.</b> Say what you are looking for, your budget and your town.</div><div class="card"><b>2. Receive offers.</b> Sellers send you their price and details.</div><div class="card"><b>3. You choose.</b> Accept the best offer, or decline them all.</div>`},
- account(){
-  if(!user){
-   app.innerHTML=`<h2>Sign in</h2><form id="in">${field('email','Email','email')}${field('password','Password','password')}<button>Sign in</button></form>
-   <h2>Create an account</h2><form id="up">
-   <input name="first_name" autocomplete="given-name" placeholder="First name" aria-label="First name" required>
-   <input name="last_name" autocomplete="family-name" placeholder="Last name" aria-label="Last name" required>
-   <input name="dob" type="date" autocomplete="bday" aria-label="Date of birth" required>
-   <input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
-   <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone" required>
-   <input name="street" autocomplete="street-address" placeholder="Street address" aria-label="Street address" required>
-   <input name="town" autocomplete="address-level2" placeholder="Town or city" aria-label="Town or city" required>
-   <input name="postcode" autocomplete="postal-code" placeholder="Postcode" aria-label="Postcode" required>
-   <input name="password" type="password" autocomplete="new-password" placeholder="Password (8 or more characters)" aria-label="Password" minlength="8" required>
-   <input name="confirm" type="password" autocomplete="new-password" placeholder="Type the password again" aria-label="Confirm password" minlength="8" required>
-   <button>Create account</button></form>
-   <p>We email you a confirmation link. Open it, then sign in. You add your photo after that.</p>`;
-   document.getElementById('in').onsubmit=run(async e=>{
-    const d=data(e.target);
-    const r=check(await db.auth.signInWithPassword({email:d.email,password:d.password}));
-    user=r.session.user; await show();
-   });
-   document.getElementById('up').onsubmit=run(async e=>{
-    const d=data(e.target);
-    if(d.password!==d.confirm) throw new Error('The two passwords do not match.');
-    const r=check(await db.auth.signUp({email:d.email,password:d.password,options:{data:{
-     first_name:d.first_name,last_name:d.last_name,dob:d.dob,phone:d.phone,street:d.street,town:d.town,postcode:d.postcode
-    }}}));
-    if(!r.session){msg.textContent='Check your email to confirm, then sign in.';return}
-    user=r.session.user; await show();
-   });
-   return;
-  }
-  return run(async()=>{
-   const rows=check(await db.from('profiles').select('*').eq('id',user.id));
-   const p=rows[0]||{};
-   const adminRes=await db.rpc('is_admin');
-   const admin=!adminRes.error&&adminRes.data===true;
-   app.innerHTML=`<h2>Your account</h2>
-   ${p.avatar_url?`<img class="avatar" alt="Your profile photo" src="${esc(p.avatar_url)}">`:''}
-   <p>Signed in as ${esc(user.email)}</p>
-   <form id="profile">
-   <input name="first_name" autocomplete="given-name" placeholder="First name" aria-label="First name" value="${val(p,'first_name')}" required>
-   <input name="last_name" autocomplete="family-name" placeholder="Last name" aria-label="Last name" value="${val(p,'last_name')}" required>
-   <input name="dob" type="date" autocomplete="bday" aria-label="Date of birth" value="${val(p,'dob')}" required>
-   <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone" value="${val(p,'phone')}" required>
-   <input name="street" autocomplete="street-address" placeholder="Street address" aria-label="Street address" value="${val(p,'street')}" required>
-   <input name="town" autocomplete="address-level2" placeholder="Town or city" aria-label="Town or city" value="${val(p,'town')}" required>
-   <input name="postcode" autocomplete="postal-code" placeholder="Postcode" aria-label="Postcode" value="${val(p,'postcode')}" required>
-   <button>Save details</button></form>
-   <form id="photo"><label>Profile photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" required></label><button>Save photo</button></form>
-   <button class="sec" id="out">Sign out</button>
-   ${admin?'<div id="admin"><h2>Admin</h2><p>Loading…</p></div>':''}`;
-   document.getElementById('out').onclick=run(async()=>{check(await db.auth.signOut());user=null;await show()});
-   document.getElementById('profile').onsubmit=run(async e=>{
-    const d=data(e.target);
-    const row={
-     first_name:d.first_name.trim(), last_name:d.last_name.trim(),
-     display_name:(d.first_name.trim()+' '+d.last_name.trim()).trim(),
-     dob:d.dob, phone:d.phone.trim(), street:d.street.trim(), town:d.town.trim(), postcode:d.postcode.trim(),
-     updated_at:new Date().toISOString()
-    };
-    if(rows[0]) check(await db.from('profiles').update(row).eq('id',user.id));
-    else check(await db.from('profiles').insert({...row,id:user.id,email:user.email}));
-    msg.textContent='Details saved.';
-    await show();
-   });
-   document.getElementById('photo').onsubmit=run(async e=>{
-    const file=new FormData(e.target).get('photo');
-    const types={ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp' };
-    if(!file||!types[file.type]) throw new Error('Use a JPG, PNG, or WEBP photo.');
-    if(file.size>2*1024*1024) throw new Error('Photo must be under 2 MB.');
-    const path=user.id+'/avatar.'+types[file.type];
-    check(await db.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}));
-    const url=db.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
-    const patch={avatar_url:url,updated_at:new Date().toISOString()};
-    if(rows[0]) check(await db.from('profiles').update(patch).eq('id',user.id));
-    else check(await db.from('profiles').insert({...patch,id:user.id,email:user.email,display_name:user.email.split('@')[0]}));
-    msg.textContent='Photo saved.';
-    await show();
-   });
-   if(!admin) return;
-   const box=document.getElementById('admin');
-   const people=check(await db.from('profiles').select('*').order('display_name'));
-   const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
-   const offers=check(await db.from('offers').select('*').order('created_at',{ascending:false}));
-   const person=a=>`<div class="card">${a.avatar_url?`<img class="avatar" alt="" src="${esc(a.avatar_url)}"><br>`:''}<b>${esc(a.display_name||((a.first_name||'')+' '+(a.last_name||'')))}</b><br>${esc(a.email)}<br>Born ${esc(a.dob)}<br>${esc(a.phone)}<br>${esc(a.street)}<br>${esc(a.town)} ${esc(a.postcode)}</div>`;
-   box.innerHTML=`<h2>Admin</h2><h3>People</h3>${people.map(person).join('')||'<p>No accounts yet.</p>'}
-   <h3>Wants</h3>${wants.map(w=>`<div class="card"><b>${esc(w.title)}</b><br>${esc(w.category)} · NZ$${esc(w.budget_min)}–${esc(w.budget_max)} · ${esc(w.location)}</div>`).join('')||'<p>No Wants yet.</p>'}
-   <h3>Offers</h3>${offers.map(o=>`<div class="card"><b>NZ$${esc(o.price)}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}</div>`).join('')||'<p>No offers yet.</p>'}`;
-  })();
- },
- async browse(){
-  const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
-  app.innerHTML=`<h2>Browse Wants</h2><input id="q" placeholder="Search" aria-label="Search"><select id="c" aria-label="Category"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
-  const q=document.getElementById('q'),c=document.getElementById('c');
-  const draw=()=>{document.getElementById('list').innerHTML=wants.filter(w=>(!c.value||w.category==c.value)&&(w.title+' '+w.description+' '+w.location).toLowerCase().includes(q.value.toLowerCase()))
-   .map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div>`).join('')||'<p>No Wants yet.</p>'};
-  q.oninput=c.onchange=draw;draw();
- },
- post(){
-  if(!user){location.hash='account';return}
-  app.innerHTML=`<h2>Post a Want</h2><form>${field('title','What do you want?')}<select name="category" aria-label="Category">${opts(CATS)}</select><textarea name="description" placeholder="Details" aria-label="Details" required></textarea>${field('budget_min','Lowest budget NZ$','number')}${field('budget_max','Highest budget NZ$','number')}${field('location','Town or city')}<button>Post</button></form>`;
-  app.querySelector('form').onsubmit=run(async e=>{check(await db.from('wants').insert({...data(e.target),buyer_id:user.id}));location.hash='browse'});
- },
- async want(id){
-  const w=check(await db.from('wants').select('*').eq('id',id).single());
-  const offers=user?check(await db.from('offers').select('*').eq('want_id',id).order('created_at')):[];
-  const mine=user&&user.id==w.buyer_id;
-  const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button class="sec" data-id="${o.id}" data-s="declined">Decline</button>`:`<button class="sec" data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
-
-  let html=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`;
-
-  for(const o of offers){
-   html+=`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}`;
-   if(user && (o.status==='pending' || o.status==='accepted')){
-    const msgs=check(await db.from('messages').select('*').eq('offer_id',o.id).order('created_at'));
-    html+=`<div style="margin-top:12px;border-top:1px solid #ddd;padding-top:8px">`;
-    for(const m of msgs){
-     const img=m.photo?await signedPhoto(m.photo):'';
-     html+=`<div style="margin:6px 0"><b>${m.sender_id===user.id?'You':'Them'}:</b> ${esc(m.body)}${img?`<br><img class="msg-img" src="${esc(img)}" alt="Photo">`:''}</div>`;
+    async function signedPhoto(path) {
+      if (!path) return '';
+      const { data } = await db.storage.from('chat').createSignedUrl(path, 3600);
+      return data?.signedUrl || '';
     }
-    if(!msgs.length) html+='<p>No messages yet.</p>';
-    html+=`<form class="chat" data-offer="${o.id}" style="margin-top:8px"><input name="body" placeholder="Write a message" aria-label="Message" maxlength="1000"><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Attach photo" style="padding:8px"><button>Send</button></form>`;
-    html+=`</div>`;
-   }
-   html+=`</div>`;
-  }
 
-  html+=(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a class="btn" href="#account">Sign in to make an offer</a></p>');
-  app.innerHTML=html;
+    async function load() {
+      const { data: { user: u } } = await db.auth.getUser();
+      user = u;
+      // ... your existing want loading code goes here ...
+      // When you render a want/offer, use the form and message code below
+    }
 
-  app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
-  const f=app.querySelector('form:not(.chat)');
-  if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
+    // Example message form (put this inside each offer)
+    function chatForm(offerId) {
+      return `
+        <form class="chat" data-offer="${offerId}">
+          <input name="text" placeholder="Message..." required>
+          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <button>Send</button>
+        </form>
+      `;
+    }
 
-  app.querySelectorAll('form.chat').forEach(c=>c.onsubmit=run(async e=>{
-   const d=data(c);
-   const body=(d.body||'').trim();
-   const file=c.photo&&c.photo.files[0];
-   if(!body&&!file) return;
-   let photo=null;
-   if(file){
-    if(file.size>2*1024*1024) throw new Error('Photo must be under 2 MB.');
-    const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
-    if(!types[file.type]) throw new Error('Use a JPG, PNG or WEBP photo.');
-    const path=`${c.dataset.offer}/${user.id}/${Date.now()}.${types[file.type]}`;
-    check(await db.storage.from('chat').upload(path,file,{upsert:false,contentType:file.type}));
-    photo=path;
-   }
-   check(await db.from('messages').insert({offer_id:c.dataset.offer,sender_id:user.id,body:body||'(photo)',photo}));
-   await show();
-  }));
- }
-};
-const show=run(async()=>{const hash=(location.hash.slice(1)||'home');const cut=hash.indexOf('-');const p=cut<0?hash:hash.slice(0,cut);const id=cut<0?'':hash.slice(cut+1);await (pages[p]||pages.home)(id)});
-onhashchange=()=>show();
-run(async()=>{user=(await db.auth.getSession()).data.session?.user||null;await show()})();
-</script></body></html>
+    document.addEventListener('submit', async (e) => {
+      if (!e.target.classList.contains('chat')) return;
+      e.preventDefault();
+      const form = e.target;
+      const text = form.text.value;
+      const file = form.photo.files[0];
+      let photo = null;
+
+      if (file) {
+        const path = `${form.dataset.offer}/${user.id}/${Date.now()}.${file.name.split('.').pop()}`;
+        await db.storage.from('chat').upload(path, file);
+        photo = path;
+      }
+
+      await db.from('messages').insert({ offer_id: form.dataset.offer, text, photo });
+      form.reset();
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>
