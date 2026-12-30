@@ -201,6 +201,12 @@ const pages={
   const sent=offers.filter(o=>!ids.has(o.want_id));
   const titles={};
   if(sent.length) check(await db.from('wants').select('id,title').in('id',sent.map(o=>o.want_id))).forEach(w=>titles[w.id]=w.title);
+  const bud=check(await db.rpc('my_buddies'))||[];
+  const theirs=bud.some(b=>b.accepted)?check(await db.from('wants').select('id,title,buyer_id').in('buyer_id',bud.filter(b=>b.accepted).map(b=>b.id))):[];
+  const budCard=b=>`<div class="card"><b>${esc(b.name)}</b><br>`
+   +(b.accepted?theirs.filter(w=>w.buyer_id===b.id).map(w=>`<a href="#want-${w.id}">${esc(w.title)}</a><br>`).join('')||'No Wants yet.<br>'
+    :b.incoming?`Wants to be your buddy<br><button data-yes="${b.id}">Accept buddy</button>`:'Waiting for them to accept<br>')
+   +`<button class="sec" data-no="${b.id}">Remove</button></div>`;
   const count=w=>{
    const l=offers.filter(o=>o.want_id===w.id), n=l.filter(o=>o.status==='pending').length;
    return l.length+(l.length===1?' offer':' offers')+(n?` <span class="pill accepted">${n} waiting for you</span>`:'')+(l.some(o=>o.status==='accepted')?' <span class="pill accepted">accepted</span>':'');
@@ -208,7 +214,10 @@ const pages={
   app.innerHTML=`<h2>My Wants</h2>`
    +(mine.map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}<br>${count(w)}</div>`).join('')||'<p>You have not posted a Want yet.</p><a class="btn" href="#post">Post a Want</a>')
    +`<h2>Offers I sent</h2>`
-   +(sent.map(o=>`<div class="card"><a href="#want-${o.want_id}"><b>${esc(titles[o.want_id]||'Want')}</b></a><br>NZ$${o.price} <span class="pill ${esc(o.status)}">${esc(o.status)}</span></div>`).join('')||'<p>No offers sent yet.</p>');
+   +(sent.map(o=>`<div class="card"><a href="#want-${o.want_id}"><b>${esc(titles[o.want_id]||'Want')}</b></a><br>NZ$${o.price} <span class="pill ${esc(o.status)}">${esc(o.status)}</span></div>`).join('')||'<p>No offers sent yet.</p>')
+   +`<h2>My Buddies</h2>`+(bud.map(budCard).join('')||'<p>No buddies yet. Add one from an offer.</p>');
+  app.querySelectorAll('button[data-yes]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('buddy_accept',{p_other:b.dataset.yes}));await show()}));
+  app.querySelectorAll('button[data-no]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Remove this buddy?'))return;check(await db.rpc('buddy_remove',{p_other:b.dataset.no}));await show()}));
  },
  async browse(){
   const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
@@ -228,11 +237,17 @@ const pages={
   const offers=user?check(await db.from('offers').select('*').eq('want_id',id).order('created_at')):[];
   const mine=user&&user.id==w.buyer_id;
   const buttons=o=>o.status!='pending'?'':mine?`<button data-id="${o.id}" data-s="accepted">Accept</button><button class="sec" data-id="${o.id}" data-s="declined">Decline</button>`:`<button class="sec" data-id="${o.id}" data-s="withdrawn">Withdraw</button>`;
+  const msgs=offers.length?check(await db.from('messages').select('*').in('offer_id',offers.map(o=>o.id)).order('created_at')):[];
+  const chat=o=>msgs.filter(m=>m.offer_id===o.id).map(m=>`<div><b>${m.sender_id===user.id?'You':mine?'Seller':'Buyer'}:</b> ${esc(m.body)}${m.sender_id===user.id?` <button type="button" class="sec del" data-msg="${m.id}">Delete</button>`:''}</div>`).join('')
+   +(o.status==='pending'||o.status==='accepted'?`<form class="chat" data-offer="${o.id}"><input name="body" placeholder="Write a message" aria-label="Write a message" maxlength="1000" required><button>Send message</button></form>`:'');
   app.innerHTML=`<h2>${esc(w.title)}</h2><div class="card">${esc(w.description)}<br>NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div><h3>${mine?'Offers':'Your offers'}</h3>`
-   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}</div>`).join('')
-   +(mine?'':user?`<h3>Make an offer</h3><form>${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a class="btn" href="#account">Sign in to make an offer</a></p>');
+   +offers.map(o=>`<div class="card"><b>NZ$${o.price}</b> <span class="pill ${esc(o.status)}">${esc(o.status)}</span><br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o)}${user?`<button class="sec" data-buddy="${o.id}">Add buddy</button>`:''}<hr><b>Messages</b>${chat(o)}</div>`).join('')
+   +(mine?'':user?`<h3>Make an offer</h3><form id="offer">${field('price','Price NZ$','number')}<textarea name="description" placeholder="What are you offering?" aria-label="What are you offering?" required></textarea><select name="condition" aria-label="Condition">${opts(['New','Like new','Good','Fair'])}</select>${field('location','Town or city')}<button>Send offer</button></form>`:'<p><a class="btn" href="#account">Sign in to make an offer</a></p>');
   app.querySelectorAll('button[data-id]').forEach(b=>b.onclick=run(async()=>{check(await db.from('offers').update({status:b.dataset.s}).eq('id',b.dataset.id));show()}));
-  const f=app.querySelector('form');
+  app.querySelectorAll('form.chat').forEach(c=>c.onsubmit=run(async e=>{const body=data(c).body.trim();if(!body)return;check(await db.from('messages').insert({offer_id:c.dataset.offer,body}));await show()}));
+  app.querySelectorAll('button[data-msg]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Delete this message?'))return;check(await db.from('messages').delete().eq('id',b.dataset.msg));await show()}));
+  app.querySelectorAll('button[data-buddy]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('buddy_add',{p_offer:b.dataset.buddy}));b.textContent='Buddy request saved';b.disabled=true}));
+  const f=document.getElementById('offer');
   if(f)f.onsubmit=run(async e=>{check(await db.from('offers').insert({...data(e.target),want_id:w.id}));show()});
  }
 };
