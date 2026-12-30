@@ -1,5 +1,5 @@
 (() => {
-const VERSION = '2026-12-30';              // change this when the wording changes: everyone is asked again
+const VERSION = '2026-12-31';              // change this when the wording changes: everyone is asked again
 const OPERATOR = 'the creator of WANTS';   // put your legal name or business name here
 const CONTACT = 'mrarleatham84@gmail.com'; // public contact for privacy requests
 
@@ -7,6 +7,7 @@ const DOCS = {
  Terms: [
   ['About WANTS', `WANTS is run by ${OPERATOR}. Buyers post Wants and sellers send offers. We are not the buyer or seller, we do not handle payment or delivery, and we do not check members, items or offers.`],
   ['Who can join', 'You must be 18 or over, give true details, keep your password private and use your own account.'],
+  ['How long Wants stay listed', 'A Want stays listed for 30 days. After that, it and its offers are permanently deleted, unless Auto-reset is on or an offer has been accepted. Auto-reset starts a new 30-day period each time the last one ends. You can turn it on when posting, or on or off later in My Wants. Wants with an accepted offer are kept as a record.'],
   ['Your deals', 'Any sale is between buyer and seller. Check the item and the person before you pay. You are responsible for following the law, including any duties you have as a trader.'],
   ['Not allowed', 'Illegal, stolen, counterfeit or recalled goods; weapons; drugs; adult material; animals sold unlawfully; scams, spam, harassment, hate or threats; and using another person’s information without permission.'],
   ['Your content', 'You keep ownership of what you post. You let us store and show it so the service can work. Only post photos and words you have the right to use.'],
@@ -19,7 +20,7 @@ const DOCS = {
   ['Why', 'To run your account, connect buyers and sellers, confirm you are an adult, keep members safe and meet legal duties. Account details are needed to join.'],
   ['Who can see it', 'Wants are public. Offers and messages are shown to the people involved. Profile photos can be viewed by anyone who has the link. WANTS administrators can see account details, Wants, offers and reports to run and protect the service.'],
   ['Providers', 'Supabase stores our data and sign-ins, and GitHub hosts the website. The site also loads files from jsDelivr and Google Fonts. These providers may process information outside New Zealand. We do not sell your information.'],
-  ['Keeping it', 'We keep information while your account is open, then delete it unless it is needed for a legal or safety reason. Archiving a message only hides it.'],
+  ['Keeping it', 'We keep information while your account is open, then delete it unless it is needed for a legal or safety reason. Expired Wants and their offers are deleted sooner, as described in the Terms. Archiving a message only hides it.'],
   ['Your rights', `Under the Privacy Act 2020 you can ask to see or correct your information. You can also ask us to delete your account. Email ${CONTACT}. You can complain to the Privacy Commissioner at privacy.org.nz.`],
   ['Security', 'We limit who can access information, but no system is perfectly secure. If a privacy breach is likely to cause serious harm, we will tell you and the Privacy Commissioner.']
  ],
@@ -99,11 +100,3 @@ document.addEventListener('submit', e => {
 }, true);
 document.addEventListener('click', e => { if (e.target.closest('button[data-s="accepted"]')) warn('buyer', e); }, true);
 })();
-
-;document.querySelector('main').insertAdjacentHTML('afterend',
- `<details style="max-width:720px;margin:auto;padding:18px">
-  <summary>Terms: how long Wants stay listed</summary>
-  <p>A Want stays listed for 30 days. After that, it and its offers are permanently deleted, unless you have turned on Auto-reset or accepted an offer.</p>
-  <p>Auto-reset starts a new 30-day period each time the last one ends. You can turn it on when posting, or on or off later in My Wants.</p>
-  <p>Wants with an accepted offer are kept as a record.</p>
- </details>`);
