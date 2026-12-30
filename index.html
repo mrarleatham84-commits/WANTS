@@ -26,11 +26,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .pill.declined,.pill.withdrawn{background:#ffd5d5}
 .avatar{width:96px;height:96px;object-fit:cover;border-radius:12px;border:3px solid var(--pink);background:#ddd}
 #msg{color:#ff8080;font-weight:700}
-.admin-wrap{display:flex;gap:16px;align-items:flex-start}
-.side{display:flex;flex-direction:column;gap:8px;min-width:140px}
+.admin-wrap{display:block}
+.side{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px;min-width:0}
 .side button{margin:0}
-.panel{flex:1;min-width:0}
-@media(max-width:700px){.admin-wrap{flex-direction:column}.side{flex-direction:row;flex-wrap:wrap}}
+.row{display:block;width:100%;text-align:left;background:#fff;color:#111;border:0;border-left:6px solid var(--pink);border-radius:8px;padding:8px 12px;margin:6px 0}
+.drawer{position:fixed;top:0;right:0;width:min(340px,100%);height:100%;overflow:auto;background:#fff;color:#111;padding:16px;border-left:6px solid var(--pink);z-index:5}
 </style></head><body>
 <header><a class="brand" href="#home" aria-label="WANTS home"></a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
 <main><p id="msg"></p><div id="app">Loading...</div></main>
@@ -153,31 +153,45 @@ const pages={
   if(!user){location.hash='account';return}
   const allowed=await db.rpc('is_admin');
   if(allowed.error||allowed.data!==true){app.innerHTML='<h2>Admin</h2><p>This side is for the creator.</p>';return}
-  app.innerHTML=`<h2>Admin</h2><p>Every account, want, and offer.</p><div class="admin-wrap"><div class="side"><button data-tab="people">People</button><button data-tab="wants">Wants</button><button data-tab="offers">Offers</button></div><div class="panel" id="panel">Loading…</div></div>`;
+  app.innerHTML=`<h2>Admin</h2><div class="side"><button data-tab="people">People</button><button data-tab="wants">Wants</button><button data-tab="offers">Offers</button></div><input id="find" placeholder="Search" aria-label="Search"><div id="list"></div><aside class="drawer" id="drawer" hidden></aside>`;
   const creator=(user.email||'').toLowerCase()===CREATOR;
-  const draw=async tab=>{
-   const panel=document.getElementById('panel');
-   if(tab==='people'){
-    const people=asList(check(await db.rpc('admin_people')));
-    const ids=new Set(asList(check(await db.rpc('admin_ids'))));
-    panel.innerHTML=people.map(a=>{
-     const mine=(a.email||'').toLowerCase()===CREATOR;
-     const btn=!creator||mine?'':ids.has(a.id)?`<button class="sec" data-revoke="${esc(a.id)}">Remove admin</button>`:`<button data-grant="${esc(a.id)}">Make admin</button>`;
-     return `<div class="card">${fields(a)}${btn?`<br>${btn}`:''}</div>`;
-    }).join('')||'<p>No accounts yet.</p>';
-   }else if(tab==='wants'){
-    const wants=asList(check(await db.rpc('admin_wants')));
-    panel.innerHTML=wants.map(w=>`<div class="card">${fields(w)}<br><button class="sec" data-del="want" data-id="${esc(w.id)}">Delete</button></div>`).join('')||'<p>No Wants yet.</p>';
-   }else{
-    const offers=asList(check(await db.rpc('admin_offers')));
-    panel.innerHTML=offers.map(o=>`<div class="card">${fields(o)}<br><button class="sec" data-del="offer" data-id="${esc(o.id)}">Delete</button></div>`).join('')||'<p>No offers yet.</p>';
-   }
-   panel.querySelectorAll('[data-grant]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('admin_grant',{target:b.dataset.grant}));await draw('people')}));
-   panel.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc('admin_revoke',{target:b.dataset.revoke}));await draw('people')}));
-   panel.querySelectorAll('[data-del]').forEach(b=>b.onclick=run(async()=>{check(await db.rpc(b.dataset.del==='want'?'admin_delete_want':'admin_delete_offer',{target:b.dataset.id}));await draw(tab)}));
+  let tab='people', cache={};
+  const line=(t,a)=>t==='people'?esc(a.display_name||(((a.first_name||'')+' '+(a.last_name||'')).trim())||a.email||'Member'):t==='wants'?esc(a.title||'Want'):esc('NZ$'+(a.price??'')+' · '+(a.status||'offer'));
+  const load=async t=>{
+   if(cache[t]) return cache[t];
+   const fn=t==='people'?'admin_people':t==='wants'?'admin_wants':'admin_offers';
+   cache[t]=asList(check(await db.rpc(fn)));
+   if(t==='people') cache.ids=new Set(asList(check(await db.rpc('admin_ids'))));
+   return cache[t];
   };
-  document.querySelectorAll('.side button').forEach(b=>b.onclick=()=>draw(b.dataset.tab));
-  await draw('people');
+  const open=a=>{
+   const drawer=document.getElementById('drawer');
+   const mine=tab==='people'&&(a.email||'').toLowerCase()===CREATOR;
+   const isAd=tab==='people'&&cache.ids&&cache.ids.has(a.id);
+   const act=tab==='people'?(creator&&!mine?(isAd?`<button class="sec" id="act">Remove admin</button>`:`<button id="act">Make admin</button>`):''):`<button class="sec" id="act">Delete</button>`;
+   drawer.hidden=false;
+   drawer.innerHTML=`<button class="sec" id="shut">Close</button><div class="card">${fields(a)}</div>${act}`;
+   document.getElementById('shut').onclick=()=>{drawer.hidden=true};
+   const b=document.getElementById('act');
+   if(!b) return;
+   b.onclick=run(async()=>{
+    if(tab==='people') check(await db.rpc(isAd?'admin_revoke':'admin_grant',{target:a.id}));
+    else check(await db.rpc(tab==='wants'?'admin_delete_want':'admin_delete_offer',{target:a.id}));
+    delete cache[tab]; drawer.hidden=true; await draw();
+   });
+  };
+  const draw=async()=>{
+   let all=await load(tab);
+   if(tab==='people'){const raw=a=>a.display_name||(((a.first_name||'')+' '+(a.last_name||'')).trim())||a.email||''; all=[...all].sort((a,b)=>raw(a).localeCompare(raw(b),undefined,{sensitivity:'base'}))}
+   const q=document.getElementById('find').value.trim().toLowerCase();
+   const rows=q?all.filter(a=>JSON.stringify(a).toLowerCase().includes(q)):all;
+   const shown=rows.slice(0,40);
+   document.getElementById('list').innerHTML=(shown.map((a,i)=>`<button class="row" type="button" data-i="${i}">${line(tab,a)}</button>`).join('')||'<p>Nothing here.</p>')+(rows.length>shown.length?`<p>Showing ${shown.length} of ${rows.length}. Type in Search.</p>`:'');
+   document.querySelectorAll('#list .row').forEach(b=>b.onclick=()=>open(shown[+b.dataset.i]));
+  };
+  document.getElementById('find').oninput=()=>draw();
+  document.querySelectorAll('.side button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.getElementById('drawer').hidden=true;document.getElementById('find').value='';draw()});
+  await draw();
  },
  async browse(){
   const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
