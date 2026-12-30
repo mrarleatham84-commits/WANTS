@@ -220,8 +220,7 @@ const pages={
   app.querySelectorAll('button[data-no]').forEach(b=>b.onclick=run(async()=>{if(!confirm('Remove this buddy?'))return;check(await db.rpc('buddy_remove',{p_other:b.dataset.no}));await show()}));
  },
  async browse(){
-  const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
-  app.innerHTML=`<h2>Browse Wants</h2><input id="q" placeholder="Search" aria-label="Search"><select id="c" aria-label="Category"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
+  const wants=check(await db.from('wants').select('*').eq('sold',false).order('created_at',{ascending:false}));  app.innerHTML=`<h2>Browse Wants</h2><input id="q" placeholder="Search" aria-label="Search"><select id="c" aria-label="Category"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
   const q=document.getElementById('q'),c=document.getElementById('c');
   const draw=()=>{document.getElementById('list').innerHTML=wants.filter(w=>(!c.value||w.category==c.value)&&(w.title+' '+w.description+' '+w.location).toLowerCase().includes(q.value.toLowerCase()))
    .map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}</div>`).join('')||'<p>No Wants yet.</p>'};
