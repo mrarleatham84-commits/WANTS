@@ -32,7 +32,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .row{display:block;width:100%;text-align:left;background:#fff;color:#111;border:0;border-left:6px solid var(--pink);border-radius:8px;padding:8px 12px;margin:6px 0}
 .drawer{position:fixed;top:0;right:0;width:min(340px,100%);height:100%;overflow:auto;background:#fff;color:#111;padding:16px;border-left:6px solid var(--pink);z-index:5}
 </style></head><body>
-<header><a class="brand" href="#home" aria-label="WANTS home"></a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#account">Account</a></header>
+<header><a class="brand" href="#home" aria-label="WANTS home"></a><a href="#browse">Browse Wants</a><a href="#post">Post a Want</a><a href="#mine">My Wants</a><a href="#account">Account</a></header>
 <main><p id="msg"></p><div id="app">Loading...</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -193,6 +193,23 @@ const pages={
   document.querySelectorAll('.side button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.getElementById('drawer').hidden=true;document.getElementById('find').value='';draw()});
   await draw();
  },
+ async mine(){
+  if(!user){location.hash='account';return}
+  const mine=check(await db.from('wants').select('*').eq('buyer_id',user.id).order('created_at',{ascending:false}));
+  const offers=check(await db.from('offers').select('*').order('created_at',{ascending:false}));
+  const ids=new Set(mine.map(w=>w.id));
+  const sent=offers.filter(o=>!ids.has(o.want_id));
+  const titles={};
+  if(sent.length) check(await db.from('wants').select('id,title').in('id',sent.map(o=>o.want_id))).forEach(w=>titles[w.id]=w.title);
+  const count=w=>{
+   const l=offers.filter(o=>o.want_id===w.id), n=l.filter(o=>o.status==='pending').length;
+   return l.length+(l.length===1?' offer':' offers')+(n?` <span class="pill accepted">${n} waiting for you</span>`:'')+(l.some(o=>o.status==='accepted')?' <span class="pill accepted">accepted</span>':'');
+  };
+  app.innerHTML=`<h2>My Wants</h2>`
+   +(mine.map(w=>`<div class="card"><a href="#want-${w.id}"><b>${esc(w.title)}</b></a><br>${esc(w.category)} · NZ$${w.budget_min}–${w.budget_max} · ${esc(w.location)}<br>${count(w)}</div>`).join('')||'<p>You have not posted a Want yet.</p><a class="btn" href="#post">Post a Want</a>')
+   +`<h2>Offers I sent</h2>`
+   +(sent.map(o=>`<div class="card"><a href="#want-${o.want_id}"><b>${esc(titles[o.want_id]||'Want')}</b></a><br>NZ$${o.price} <span class="pill ${esc(o.status)}">${esc(o.status)}</span></div>`).join('')||'<p>No offers sent yet.</p>');
+ },
  async browse(){
   const wants=check(await db.from('wants').select('*').order('created_at',{ascending:false}));
   app.innerHTML=`<h2>Browse Wants</h2><input id="q" placeholder="Search" aria-label="Search"><select id="c" aria-label="Category"><option value="">All categories</option>${opts(CATS)}</select><div id="list"></div>`;
@@ -204,7 +221,7 @@ const pages={
  post(){
   if(!user){location.hash='account';return}
   app.innerHTML=`<h2>Post a Want</h2><form>${field('title','What do you want?')}<select name="category" aria-label="Category">${opts(CATS)}</select><textarea name="description" placeholder="Details" aria-label="Details" required></textarea>${field('budget_min','Lowest budget NZ$','number')}${field('budget_max','Highest budget NZ$','number')}${field('location','Town or city')}<button>Post</button></form>`;
-  app.querySelector('form').onsubmit=run(async e=>{check(await db.from('wants').insert({...data(e.target),buyer_id:user.id}));location.hash='browse'});
+  app.querySelector('form').onsubmit=run(async e=>{check(await db.from('wants').insert({...data(e.target),buyer_id:user.id}));location.hash='mine'});
  },
  async want(id){
   const w=check(await db.from('wants').select('*').eq('id',id).single());
