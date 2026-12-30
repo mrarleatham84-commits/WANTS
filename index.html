@@ -37,18 +37,29 @@ const app=document.getElementById('app'), msg=document.getElementById('msg');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const opts=a=>a.map(c=>'<option>'+c+'</option>').join('');
 const field=(n,p,t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" ${t=='number'?'min="0" step="any"':''} required>`;
-let user=null;
+let user=null, editing=false, pending=null, signInOnly=false;
 const check=r=>{if(r.error)throw r.error;return r.data};
 const run=f=>async e=>{if(e)e.preventDefault();msg.textContent='';try{await f(e)}catch(x){msg.textContent=x.message||String(x)}};
 const data=f=>Object.fromEntries(new FormData(f));
 const val=(p,k)=>esc(p&&p[k]||'');
+const mix=(row)=>{
+ const meta=(user&&user.user_metadata)||{};
+ const g=k=>row&&row[k]||meta[k]||(pending&&pending[k])||'';
+ return {first_name:g('first_name'),last_name:g('last_name'),dob:g('dob'),phone:g('phone'),street:g('street'),town:g('town'),postcode:g('postcode'),avatar_url:(row&&row.avatar_url)||'',email:(user&&user.email)||(pending&&pending.email)||''};
+};
+const profileCard=p=>`<h2>Your profile</h2>${p.avatar_url?`<img class="avatar" alt="Your profile photo" src="${esc(p.avatar_url)}">`:''}<div class="card"><b>${esc((p.first_name+' '+p.last_name).trim())}</b><br>${esc(p.email)}<br>Born ${esc(p.dob)}<br>${esc(p.phone)}<br>${esc(p.street)}<br>${esc(p.town)} ${esc(p.postcode)}</div>`;
 const pages={
  home(){app.innerHTML=`<div class="hero"><span class="logo" role="img" aria-label="WANTS logo"></span><h1>Tell the marketplace what you want</h1><p>Don’t search for what you want. Tell the marketplace what you want, and let the offers come to you.</p><a class="btn" href="#post">Post a Want</a></div>
  <h2>How it works</h2><div class="card"><b>1. Post a Want.</b> Say what you are looking for, your budget and your town.</div><div class="card"><b>2. Receive offers.</b> Sellers send you their price and details.</div><div class="card"><b>3. You choose.</b> Accept the best offer, or decline them all.</div>`},
  account(){
   if(!user){
-   app.innerHTML=`<h2>Sign in</h2><form id="in">${field('email','Email','email')}${field('password','Password','password')}<button>Sign in</button></form>
-   <h2>Create an account</h2><form id="up">
+   if(pending&&!signInOnly){
+    app.innerHTML=profileCard(mix(null))+`<p>Open the link in your email, then sign in.</p><button id="go">Sign in</button>`;
+    document.getElementById('go').onclick=()=>{signInOnly=true;account()};
+    return;
+   }
+   app.innerHTML=`<h2>Sign in</h2><form id="in">${field('email','Email','email')}${field('password','Password','password')}<button>Sign in</button></form>`
+    +(signInOnly?'':`<h2>Create an account</h2><form id="up">
    <input name="first_name" autocomplete="given-name" placeholder="First name" aria-label="First name" required>
    <input name="last_name" autocomplete="family-name" placeholder="Last name" aria-label="Last name" required>
    <input name="dob" type="date" autocomplete="bday" aria-label="Date of birth" required>
@@ -59,72 +70,78 @@ const pages={
    <input name="postcode" autocomplete="postal-code" placeholder="Postcode" aria-label="Postcode" required>
    <input name="password" type="password" autocomplete="new-password" placeholder="Password (8 or more characters)" aria-label="Password" minlength="8" required>
    <input name="confirm" type="password" autocomplete="new-password" placeholder="Type the password again" aria-label="Confirm password" minlength="8" required>
-   <button>Create account</button></form>
-   <p>We email you a confirmation link. Open it, then sign in. You add your photo after that.</p>`;
+   <button>Create account</button></form>`);
    document.getElementById('in').onsubmit=run(async e=>{
     const d=data(e.target);
     const r=check(await db.auth.signInWithPassword({email:d.email,password:d.password}));
-    user=r.session.user; await show();
+    user=r.session.user; pending=null; signInOnly=false; editing=false; await show();
    });
-   document.getElementById('up').onsubmit=run(async e=>{
+   const up=document.getElementById('up');
+   if(up) up.onsubmit=run(async e=>{
     const d=data(e.target);
     if(d.password!==d.confirm) throw new Error('The two passwords do not match.');
     const r=check(await db.auth.signUp({email:d.email,password:d.password,options:{data:{
      first_name:d.first_name,last_name:d.last_name,dob:d.dob,phone:d.phone,street:d.street,town:d.town,postcode:d.postcode
     }}}));
-    if(!r.session){msg.textContent='Check your email to confirm, then sign in.';return}
-    user=r.session.user; await show();
+    pending=d; editing=false; signInOnly=false;
+    if(r.session){user=r.session.user; pending=null; await show(); return}
+    account();
    });
    return;
   }
   return run(async()=>{
-   const rows=check(await db.from('profiles').select('*').eq('id',user.id));
-   const p=rows[0]||{};
+   const got=await db.from('profiles').select('*').eq('id',user.id);
+   const row=!got.error&&got.data&&got.data[0]||{};
+   const p=mix(row);
    const adminRes=await db.rpc('is_admin');
    const admin=!adminRes.error&&adminRes.data===true;
-   app.innerHTML=`<h2>Your account</h2>
-   ${p.avatar_url?`<img class="avatar" alt="Your profile photo" src="${esc(p.avatar_url)}">`:''}
-   <p>Signed in as ${esc(user.email)}</p>
-   <form id="profile">
-   <input name="first_name" autocomplete="given-name" placeholder="First name" aria-label="First name" value="${val(p,'first_name')}" required>
-   <input name="last_name" autocomplete="family-name" placeholder="Last name" aria-label="Last name" value="${val(p,'last_name')}" required>
-   <input name="dob" type="date" autocomplete="bday" aria-label="Date of birth" value="${val(p,'dob')}" required>
-   <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone" value="${val(p,'phone')}" required>
-   <input name="street" autocomplete="street-address" placeholder="Street address" aria-label="Street address" value="${val(p,'street')}" required>
-   <input name="town" autocomplete="address-level2" placeholder="Town or city" aria-label="Town or city" value="${val(p,'town')}" required>
-   <input name="postcode" autocomplete="postal-code" placeholder="Postcode" aria-label="Postcode" value="${val(p,'postcode')}" required>
-   <button>Save details</button></form>
-   <form id="photo"><label>Profile photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" required></label><button>Save photo</button></form>
-   <button class="sec" id="out">Sign out</button>
-   ${admin?'<div id="admin"><h2>Admin</h2><p>Loading…</p></div>':''}`;
-   document.getElementById('out').onclick=run(async()=>{check(await db.auth.signOut());user=null;await show()});
-   document.getElementById('profile').onsubmit=run(async e=>{
-    const d=data(e.target);
-    const row={
-     first_name:d.first_name.trim(), last_name:d.last_name.trim(),
-     display_name:(d.first_name.trim()+' '+d.last_name.trim()).trim(),
-     dob:d.dob, phone:d.phone.trim(), street:d.street.trim(), town:d.town.trim(), postcode:d.postcode.trim(),
-     updated_at:new Date().toISOString()
-    };
-    if(rows[0]) check(await db.from('profiles').update(row).eq('id',user.id));
-    else check(await db.from('profiles').insert({...row,id:user.id,email:user.email}));
-    msg.textContent='Details saved.';
-    await show();
-   });
-   document.getElementById('photo').onsubmit=run(async e=>{
-    const file=new FormData(e.target).get('photo');
-    const types={ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp' };
-    if(!file||!types[file.type]) throw new Error('Use a JPG, PNG, or WEBP photo.');
-    if(file.size>2*1024*1024) throw new Error('Photo must be under 2 MB.');
-    const path=user.id+'/avatar.'+types[file.type];
-    check(await db.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}));
-    const url=db.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
-    const patch={avatar_url:url,updated_at:new Date().toISOString()};
-    if(rows[0]) check(await db.from('profiles').update(patch).eq('id',user.id));
-    else check(await db.from('profiles').insert({...patch,id:user.id,email:user.email,display_name:user.email.split('@')[0]}));
-    msg.textContent='Photo saved.';
-    await show();
-   });
+   const adminBox=admin?'<div id="admin"><h2>Admin</h2><p>Loading…</p></div>':'';
+   if(!editing){
+    app.innerHTML=profileCard(p)+`<button id="edit">Edit profile</button><button class="sec" id="out">Sign out</button>${adminBox}`;
+    document.getElementById('edit').onclick=()=>{editing=true;show()};
+   }else{
+    app.innerHTML=`<h2>Edit profile</h2>
+    ${p.avatar_url?`<img class="avatar" alt="Your profile photo" src="${esc(p.avatar_url)}">`:''}
+    <form id="profile">
+    <input name="first_name" autocomplete="given-name" placeholder="First name" aria-label="First name" value="${val(p,'first_name')}" required>
+    <input name="last_name" autocomplete="family-name" placeholder="Last name" aria-label="Last name" value="${val(p,'last_name')}" required>
+    <input name="dob" type="date" autocomplete="bday" aria-label="Date of birth" value="${val(p,'dob')}" required>
+    <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone" value="${val(p,'phone')}" required>
+    <input name="street" autocomplete="street-address" placeholder="Street address" aria-label="Street address" value="${val(p,'street')}" required>
+    <input name="town" autocomplete="address-level2" placeholder="Town or city" aria-label="Town or city" value="${val(p,'town')}" required>
+    <input name="postcode" autocomplete="postal-code" placeholder="Postcode" aria-label="Postcode" value="${val(p,'postcode')}" required>
+    <button>Save</button></form>
+    <form id="photo"><label>Profile photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" required></label><button>Save photo</button></form>
+    <button class="sec" id="cancel">Close</button>${adminBox}`;
+    document.getElementById('cancel').onclick=()=>{editing=false;show()};
+    document.getElementById('profile').onsubmit=run(async e=>{
+     const d=data(e.target);
+     const save={
+      first_name:d.first_name.trim(), last_name:d.last_name.trim(),
+      display_name:(d.first_name.trim()+' '+d.last_name.trim()).trim(),
+      dob:d.dob, phone:d.phone.trim(), street:d.street.trim(), town:d.town.trim(), postcode:d.postcode.trim(),
+      updated_at:new Date().toISOString()
+     };
+     if(row.id) check(await db.from('profiles').update(save).eq('id',user.id));
+     else check(await db.from('profiles').insert({...save,id:user.id,email:user.email}));
+     editing=false; msg.textContent='Details saved.'; await show();
+    });
+    document.getElementById('photo').onsubmit=run(async e=>{
+     const file=new FormData(e.target).get('photo');
+     const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+     if(!file||!types[file.type]) throw new Error('Use a JPG, PNG, or WEBP photo.');
+     if(file.size>2*1024*1024) throw new Error('Photo must be under 2 MB.');
+     const path=user.id+'/avatar.'+types[file.type];
+     check(await db.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type}));
+     const url=db.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
+     const patch={avatar_url:url,updated_at:new Date().toISOString()};
+     if(row.id) check(await db.from('profiles').update(patch).eq('id',user.id));
+     else check(await db.from('profiles').insert({...patch,id:user.id,email:user.email,display_name:((p.first_name+' '+p.last_name).trim()||user.email.split('@')[0])}));
+     editing=false; msg.textContent='Photo saved.'; await show();
+    });
+   }
+   const out=document.getElementById('out');
+   if(out) out.onclick=run(async()=>{check(await db.auth.signOut());user=null;editing=false;pending=null;await show()});
    if(!admin) return;
    const box=document.getElementById('admin');
    const people=check(await db.from('profiles').select('*').order('display_name'));
