@@ -99,3 +99,11 @@ document.addEventListener('submit', e => {
 }, true);
 document.addEventListener('click', e => { if (e.target.closest('button[data-s="accepted"]')) warn('buyer', e); }, true);
 })();
+
+;document.querySelector('main').insertAdjacentHTML('afterend',
+ `<details style="max-width:720px;margin:auto;padding:18px">
+  <summary>Terms: how long Wants stay listed</summary>
+  <p>A Want stays listed for 30 days. After that, it and its offers are permanently deleted, unless you have turned on Auto-reset or accepted an offer.</p>
+  <p>Auto-reset starts a new 30-day period each time the last one ends. You can turn it on when posting, or on or off later in My Wants.</p>
+  <p>Wants with an accepted offer are kept as a record.</p>
+ </details>`);
