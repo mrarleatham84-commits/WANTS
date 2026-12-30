@@ -1,7 +1,6 @@
 (() => {
 const VERSION = '2026-12-31';              // change this when the wording changes: everyone is asked again
-const OPERATOR = 'the creator of WANTS';   // put your legal name or business name here
-const CONTACT = 'mrarleatham84@gmail.com'; // public contact for privacy requests
+const OPERATOR = 'AR Leatham trading as WANTS';   // put your legal name or business name hereconst CONTACT = 'mrarleatham84@gmail.com'; // public contact for privacy requests
 
 const DOCS = {
  Terms: [
