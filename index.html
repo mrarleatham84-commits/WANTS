@@ -1,34 +1,25 @@
--- Turn on RLS
 alter table public.wants enable row level security;
 
--- Remove any old policies so we start clean
 drop policy if exists "users can insert their own wants" on public.wants;
 drop policy if exists "anyone can read wants" on public.wants;
 drop policy if exists "users can update their own wants" on public.wants;
 drop policy if exists "users can delete their own wants" on public.wants;
-drop policy if exists "Enable insert for authenticated users only" on public.wants;
-drop policy if exists "Enable read access for all users" on public.wants;
+drop policy if exists "insert_own_wants" on public.wants;
+drop policy if exists "select_all_wants" on public.wants;
+drop policy if exists "update_own_wants" on public.wants;
+drop policy if exists "delete_own_wants" on public.wants;
 
--- Create the correct policies
-create policy "users can insert their own wants"
-on public.wants
-for insert
-to authenticated
+create policy "insert_own_wants" on public.wants
+for insert to authenticated
 with check (buyer_id = auth.uid());
 
-create policy "anyone can read wants"
-on public.wants
-for select
-using (true);
+create policy "select_all_wants" on public.wants
+for select using (true);
 
-create policy "users can update their own wants"
-on public.wants
-for update
-to authenticated
+create policy "update_own_wants" on public.wants
+for update to authenticated
 using (buyer_id = auth.uid());
 
-create policy "users can delete their own wants"
-on public.wants
-for delete
-to authenticated
+create policy "delete_own_wants" on public.wants
+for delete to authenticated
 using (buyer_id = auth.uid());
