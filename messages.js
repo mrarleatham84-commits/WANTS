@@ -54,21 +54,34 @@
   const wants = ids.length ? check(await db.from('wants').select('id,title,sold').in('id', offers.map(o => o.want_id))) : [];
   const msgs = ids.length ? check(await db.from('messages').select('*').in('offer_id', ids).order('created_at', {ascending: false})) : [];
   const arch = new Set(check(await db.from('message_archive').select('message_id')).map(a => a.message_id));
+  const hidden = check(await db.from('hidden_chats').select('offer_id,hidden_at'));
+  // Time I deleted this conversation (0 if never). Anything up to then stays hidden from me.
+  const cut = oid => Date.parse((hidden.find(h => h.offer_id === String(oid)) || {}).hidden_at || 0) || 0;
+  const gone = o => o.status !== 'pending' && cut(o.id) && !msgs.some(m => m.offer_id === o.id && Date.parse(m.created_at) > cut(o.id));
+  const delChat = o => o.status === 'pending' ? '' : `<button type="button" class="sec" data-chat="${o.id}">Delete conversation</button>`;
+  const wireChats = () => app.querySelectorAll('button[data-chat]').forEach(b => b.onclick = run(async () => {
+   if (!confirm('Delete this conversation from your Messages? The other person keeps their copy.')) return;
+   const o = offers.find(x => String(x.id) === b.dataset.chat);
+   const newest = msgs.find(m => m.offer_id === o.id) || o;
+   check(await db.from('hidden_chats').upsert({user_id: user.id, offer_id: String(o.id), hidden_at: newest.created_at}));
+   if (location.hash === '#messages') await show(); else location.hash = 'messages';
+   msg.textContent = 'Conversation deleted.';
+  }));
   const want = o => wants.find(w => w.id === o.want_id) || {};
   const title = o => esc(want(o).title || 'Want');
   const other = o => o.seller_id === user.id ? 'Buyer' : 'Seller';
   const side = o => o.seller_id === user.id ? 'You are selling' : 'You are buying';
   const pill = o => `<span class="pill ${esc(o.status)}">${esc(o.status)}</span>`;
-  const live = msgs.filter(m => !arch.has(m.id));
+  const live = msgs.filter(m => !arch.has(m.id) && !(Date.parse(m.created_at) <= cut(m.offer_id)));
 
   if (!id) {
    const last = o => live.find(m => m.offer_id === o.id);
    const when = o => (last(o) || o).created_at;
-   const sorted = [...offers].sort((a, b) => when(b).localeCompare(when(a)));
+   const sorted = offers.filter(o => !gone(o)).sort((a, b) => when(b).localeCompare(when(a)));
    const card = o => {
     const m = last(o);
     const text = m ? (m.sender_id === user.id ? 'You: ' : other(o) + ': ') + esc(m.body ? m.body.slice(0, 80) : 'Photo') : 'No messages yet';
-    return `<div class="card"><b>${title(o)}</b><br>${side(o)} · NZ$${o.price} ${pill(o)}<br>${text}<br><a class="btn" href="#messages-${o.id}">Open chat</a>${buttons(o, want(o).sold)}</div>`;
+    return `<div class="card"><b>${title(o)}</b><br>${side(o)} · NZ$${o.price} ${pill(o)}<br>${text}<br><a class="btn" href="#messages-${o.id}">Open chat</a>${buttons(o, want(o).sold)}${delChat(o)}</div>`;
    };
    const open = o => o.status === 'pending' || o.status === 'accepted';
    const mine = o => o.status === 'pending' && o.seller_id !== user.id;
@@ -83,6 +96,7 @@
      || '<p>No conversations yet.</p>');
    wire();
    wireBuddies();
+   wireChats();
    return;
   }
 
@@ -94,12 +108,13 @@
   }));
   const open = o.status === 'pending' || o.status === 'accepted';
   app.innerHTML = `<a class="btn" href="#messages">Back</a><button type="button" class="sec" id="again">Refresh</button>
-   <h2>${title(o)}</h2><div class="card">${side(o)} · <b>NZ$${o.price}</b> ${pill(o)}<br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o, want(o).sold)}<button type="button" class="sec" id="buddy">Add buddy</button><br><a href="#want-${o.want_id}">View the Want</a></div>`
+   <h2>${title(o)}</h2><div class="card">${side(o)} · <b>NZ$${o.price}</b> ${pill(o)}<br>${esc(o.description)}<br>${esc(o.condition)} · ${esc(o.location)}<br>${buttons(o, want(o).sold)}<button type="button" class="sec" id="buddy">Add buddy</button>${delChat(o)}<br><a href="#want-${o.want_id}">View the Want</a></div>`
    + (bubbles.join('') || '<p>No messages yet.</p>')
    + (open ? `<form class="chat"><input name="body" placeholder="Write a message" aria-label="Write a message" maxlength="1000"><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><button>Send message</button></form>` : '<p>This conversation is closed.</p>')
    // the safety warning uses this marker to tell sellers from buyers
    + (o.seller_id === user.id ? '<span id="offer" hidden></span>' : '');
   wire();
+  wireChats();
   document.getElementById('again').onclick = () => show();
   const add = document.getElementById('buddy');
   add.onclick = run(async () => {
