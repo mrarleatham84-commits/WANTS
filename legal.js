@@ -1,7 +1,7 @@
 (() => {
 const VERSION = '2026-12-31';              // change this when the wording changes: everyone is asked again
-const OPERATOR = 'AR Leatham trading as WANTS';   // put your legal name or business name hereconst CONTACT = 'mrarleatham84@gmail.com'; // public contact for privacy requests
-
+const OPERATOR = 'AR Leatham trading as WANTS';
+const CONTACT = 'mrarleatham84@gmail.com';
 const DOCS = {
  Terms: [
   ['About WANTS', `WANTS is run by ${OPERATOR}. Buyers post Wants and sellers send offers. We are not the buyer or seller, we do not handle payment or delivery, and we do not check members, items or offers.`],
