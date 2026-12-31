@@ -23,3 +23,10 @@
  };
  db.auth.getSession().then(() => { if (user && location.hash === '#mine') show(); });
 })();
+;document.addEventListener('click', e => {
+ const b = e.target.closest('#drawer #act');
+ if (b && b.textContent === 'Delete' && !confirm('Are you sure you want to delete this? This cannot be undone.')) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+ }
+}, true);
